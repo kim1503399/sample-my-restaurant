@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>식당 & 마트 온라인 주문</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+    .container { max-width: 800px; margin: 0 auto; display: flex; gap: 20px; flex-wrap: wrap; }
+    .menu-section, .cart-section { background: white; padding: 20px; border-radius: 8px; flex: 1; min-width: 300px; }
+    .item { border-bottom: 1px solid #eee; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+    button { cursor: pointer; padding: 6px 12px; background: #0084ff; color: white; border: none; border-radius: 4px; }
+    button.alt { background: #444; }
+    input, select { width: 100%; padding: 8px; margin: 5px 0 15px; box-sizing: border-box; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 1. 메뉴 디스플레이 -->
+  <div class="menu-section">
+    <h2>메뉴 및 상품 목록</h2>
+    <div id="menu-list"></div>
+  </div>
+
+  <!-- 2, 3, 4, 5, 6. 장바구니 및 주문 Form -->
+  <div class="cart-section">
+    <h2>장바구니</h2>
+    <div id="cart-items"></div>
+    <hr>
+    <h3>총 금액: ₱<span id="total-price">0</span></h3>
+
+    <h3>주문자 정보</h3>
+    <label>성함:</label>
+    <input type="text" id="cust-name" placeholder="홍길동">
+
+    <label>연락처:</label>
+    <input type="text" id="cust-phone" placeholder="09123456789">
+
+    <label>주문하는 가게 선택:</label>
+    <select id="store-name">
+      <option value="1호점 (지점 A)">1호점 (지점 A)</option>
+      <option value="2호점 (지점 B)">2호점 (지점 B)</option>
+    </select>
+
+    <label>결제 수단 (Mode of Payment):</label>
+    <select id="payment-method">
+      <option value="GCash">GCash</option>
+      <option value="Maya">Maya</option>
+      <option value="COD">COD (Cash on Delivery)</option>
+    </select>
+
+    <div class="btn-group">
+      <!-- 5. Facebook Messenger 연동 버튼 -->
+      <button onclick="sendToMessenger()" style="flex:2;">Facebook Messenger로 주문하기</button>
+      <!-- 6. Plain Text 복사 버튼 -->
+      <button onclick="copyToClipboard()" class="alt" style="flex:1;">텍스트 복사</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 예시 데이터 (식당 메뉴 및 마트 상품)
+  const products = [
+    { id: 1, name: "삼겹살 세트", price: 350 },
+    { id: 2, name: "김치찌개", price: 200 },
+    { id: 3, name: "신라면 5팩 (마트)", price: 250 },
+    { id: 4, name: "생수 2L (마트)", price: 50 }
+  ];
+
+  let cart = [];
+
+  // 메뉴 출력
+  function renderMenu() {
+    const list = document.getElementById('menu-list');
+    list.innerHTML = products.map(p => `
+      <div class="item">
+        <div><strong>${p.name}</strong><br>₱${p.price}</div>
+        <button onclick="addToCart(${p.id})">담기</button>
+      </div>
+    `).join('');
+  }
+
+  // 장바구니 추가 (7. 로그인 없이 접속자별 개별 장바구니 작동)
+  function addToCart(productId) {
+    const exist = cart.find(item => item.id === productId);
+    if (exist) {
+      exist.qty++;
+    } else {
+      const prod = products.find(p => p.id === productId);
+      cart.push({ ...prod, qty: 1 });
+    }
+    renderCart();
+  }
+
+  // 장바구니 수량 수정/삭제
+  function updateQty(id, delta) {
+    const item = cart.find(i => i.id === id);
+    if (item) {
+      item.qty += delta;
+      if (item.qty <= 0) {
+        cart = cart.filter(i => i.id !== id);
+      }
+    }
+    renderCart();
+  }
+
+  // 장바구니 화면 렌더링
+  function renderCart() {
+    const container = document.getElementById('cart-items');
+    if (cart.length === 0) {
+      container.innerHTML = "<p>장바구니가 비어 있습니다.</p>";
+      document.getElementById('total-price').innerText = "0";
+      return;
+    }
+
+    let total = 0;
+    container.innerHTML = cart.map(item => {
+      total += item.price * item.qty;
+      return `
+        <div class="cart-item">
+          <div>
+            <strong>${item.name}</strong><br>
+            ₱${item.price} x ${item.qty} = ₱${item.price * item.qty}
+          </div>
+          <div>
+            <button onclick="updateQty(${item.id}, -1)">-</button>
+            <button onclick="updateQty(${item.id}, 1)">+</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('total-price').innerText = total;
+  }
+
+  // 주문 텍스트 생성 공통 함수
+  function buildOrderText() {
+    const name = document.getElementById('cust-name').value || "미입력";
+    const phone = document.getElementById('cust-phone').value || "미입력";
+    const store = document.getElementById('store-name').value;
+    const payment = document.getElementById('payment-method').value;
+    const total = document.getElementById('total-price').innerText;
+
+    if (cart.length === 0) return null;
+
+    let itemsText = cart.map(i => `- ${i.name} x ${i.qty} (${i.price * i.qty} PHP)`).join('\n');
+    
+    return `[주문 요청]\n` +
+           `매장: ${store}\n` +
+           `성함: ${name}\n` +
+           `연락처: ${phone}\n` +
+           `결제수단: ${payment}\n\n` +
+           `[주문 내역]\n${itemsText}\n\n` +
+           `총 결제 금액: ${total} PHP`;
+  }
+
+  // 5. Facebook Messenger 이동
+  function sendToMessenger() {
+    const text = buildOrderText();
+    if (!text) { alert("장바구니가 비어 있습니다."); return; }
+    
+    // 먼저 클립보드에 주문 내역을 복사해둠 (메신저로 이동 시 붙여넣기 용이)
+    navigator.clipboard.writeText(text);
+    alert("주문 내역이 복사되었습니다. 메신저 창이 열리면 붙여넣기(Ctrl+V) 해주세요!");
+    
+    // 식당의 페이스북 페이지 아이디로 변경하세요.
+    const facebookPageId = "YOUR_FACEBOOK_PAGE_ID"; 
+    window.open(`https://m.me/${facebookPageId}`, '_blank');
+  }
+
+  // 6. Plain Text 복사 기능
+  function copyToClipboard() {
+    const text = buildOrderText();
+    if (!text) { alert("장바구니가 비어 있습니다."); return; }
+
+    navigator.clipboard.writeText(text).then(() => {
+      alert("주문 내역이 텍스트로 복사되었습니다!");
+    });
+  }
+
+  renderMenu();
+  renderCart();
+</script>
+</body>
+</html>
