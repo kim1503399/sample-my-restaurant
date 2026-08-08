@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Online Order System</title>
+  <title>Restaurant & Mart Order System</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 15px; background: #f8f9fa; color: #333; }
     
-    /* 상단 언어 선택 및 헤더 */
+    /* 헤더 및 언어 선택 */
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #ddd; }
     .header h1 { margin: 0; font-size: 1.5rem; }
     .lang-btn { padding: 6px 12px; background: #fff; border: 1px solid #ccc; border-radius: 20px; cursor: pointer; font-weight: bold; }
@@ -29,6 +29,11 @@
     .item-title { font-size: 1rem; font-weight: bold; margin-bottom: 4px; }
     .item-price { color: #28a745; font-weight: bold; }
 
+    /* 장바구니 영역 헤더 (CLEAR 버튼 포함) */
+    .cart-header { display: flex; justify-content: space-between; align-items: center; }
+    .cart-header h2 { margin: 0; }
+    .btn-clear { background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: bold; }
+
     /* 장바구니 및 입력 폼 */
     .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.95rem; }
     .qty-btn { padding: 2px 8px; background: #ddd; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
@@ -38,7 +43,7 @@
     .qr-container { text-align: center; margin: 10px 0; display: none; background: #f0f4f8; padding: 15px; border-radius: 8px; }
     .qr-container img { max-width: 180px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
 
-    /* 버튼 그룹 */
+    /* 액션 버튼 */
     button.action-btn { width: 100%; padding: 12px; margin-top: 8px; border: none; border-radius: 6px; font-size: 0.95rem; font-weight: bold; cursor: pointer; }
     .btn-messenger { background: #0084ff; color: white; }
     .btn-copy { background: #495057; color: white; }
@@ -47,8 +52,9 @@
 <body>
 
 <div class="header">
-  <h1 id="txt-title">식당 & 마트 주문하기</h1>
-  <button class="lang-btn" onclick="toggleLanguage()" id="txt-lang-toggle">English</button>
+  <h1 id="txt-title">Restaurant & Mart Order</h1>
+  <!-- 4. 기본 언어를 영어로 설정 / 전환 버튼 -->
+  <button class="lang-btn" onclick="toggleLanguage()" id="txt-lang-toggle">한국어</button>
 </div>
 
 <div class="container">
@@ -60,80 +66,73 @@
 
   <!-- 장바구니 및 주문 입력 영역 -->
   <div class="cart-section">
-    <h2 id="txt-cart-title">장바구니</h2>
-    <div id="cart-items"></div>
+    <div class="cart-header">
+      <h2 id="txt-cart-title">Shopping Cart</h2>
+      <!-- 2. CLEAR 버튼 -->
+      <button class="btn-clear" onclick="clearCart()" id="btn-clear-txt">CLEAR</button>
+    </div>
+    <div id="cart-items" style="margin-top: 15px;"></div>
     <hr>
-    <h3><span id="txt-total">총 금액</span>: ₱<span id="total-price">0</span></h3>
+    <h3><span id="txt-total">Total</span>: ₱<span id="total-price">0</span></h3>
 
     <!-- 주문자 정보 입력 -->
-    <label id="lbl-name">성함:</label>
+    <label id="lbl-name">Name:</label>
     <input type="text" id="cust-name" placeholder="Name">
 
-    <label id="lbl-phone">연락처:</label>
+    <label id="lbl-phone">Contact Number:</label>
     <input type="text" id="cust-phone" placeholder="09123456789">
 
-    <!-- 4. 매장 선택 (매장별 링크 다름) -->
-    <label id="lbl-store">주문하는 가게 선택:</label>
-    <select id="store-name">
-      <option value="store1">1호점 (지점 A)</option>
-      <option value="store2">2호점 (지점 B)</option>
+    <!-- 주문 가게 선택 (지점 변경 시 QR 코드 자동 업데이트) -->
+    <label id="lbl-store">Select Store Branch:</label>
+    <select id="store-name" onchange="updatePaymentQR()">
+      <option value="store1">1st Branch (Branch A)</option>
+      <option value="store2">2nd Branch (Branch B)</option>
     </select>
 
-    <!-- 5. 결제 수단 및 QR 코드 -->
-    <label id="lbl-payment">결제 수단 (Mode of Payment):</label>
+    <!-- 3. Delivery / Pick-up 선택 Dropdown -->
+    <label id="lbl-order-type">Order Type:</label>
+    <select id="order-type" onchange="renderCart()">
+      <option value="pickup">Pick-up</option>
+      <option value="delivery">Delivery (+70 PHP)</option>
+    </select>
+
+    <!-- 1. 결제 수단 (선택 시 해당 지점의 QR 생성) -->
+    <label id="lbl-payment">Mode of Payment:</label>
     <select id="payment-method" onchange="updatePaymentQR()">
       <option value="GCash">GCash</option>
       <option value="Maya">Maya</option>
       <option value="COD">COD (Cash on Delivery)</option>
     </select>
 
-    <!-- QR 코드 표시 박스 -->
+    <!-- 지점별 QR 코드 표시 박스 -->
     <div id="qr-box" class="qr-container">
       <p id="qr-desc" style="margin-top:0; font-size:0.85rem; font-weight:bold;"></p>
       <img id="qr-img" src="" alt="Payment QR Code">
     </div>
 
     <!-- 주문/복사 버튼 -->
-    <button class="action-btn btn-messenger" onclick="sendToMessenger()" id="btn-msg">Facebook Messenger로 주문하기</button>
-    <button class="action-btn btn-copy" onclick="copyToClipboard()" id="btn-cp">주문내역 텍스트 복사</button>
+    <button class="action-btn btn-messenger" onclick="sendToMessenger()" id="btn-msg">Order via Facebook Messenger</button>
+    <button class="action-btn btn-copy" onclick="copyToClipboard()" id="btn-cp">Copy Order Text</button>
   </div>
 </div>
 
 <script>
   // ==========================================
-  // [설정 영역 1] 다국어(한국어/영어) 텍스트 데이터
+  // [설정 1] 4번 항목: 기본 언어를 영어('en')로 설정
   // ==========================================
-  let currentLang = 'ko'; // 기본 언어: 'ko' (한국어) 또는 'en' (영어)
+  let currentLang = 'en'; 
 
   const i18n = {
-    ko: {
-      title: "식당 & 마트 주문하기",
-      langToggle: "English",
-      cartTitle: "장바구니",
-      total: "총 금액",
-      lblName: "성함:",
-      lblPhone: "연락처:",
-      lblStore: "주문하는 가게 선택:",
-      lblPayment: "결제 수단 (Mode of Payment):",
-      btnMsg: "Facebook Messenger로 주문하기",
-      btnCopy: "주문내역 텍스트 복사",
-      cartEmpty: "장바구니가 비어 있습니다.",
-      addBtn: "담기",
-      copiedMsg: "주문 내역이 복사되었습니다. 메신저 창이 열리면 붙여넣기(Ctrl+V) 해주세요!",
-      textCopiedMsg: "주문 내역이 텍스트로 복사되었습니다!",
-      emptyAlert: "장바구니가 비어 있습니다.",
-      allCategory: "전체",
-      qrGcashMsg: "GCash 스캔 후 입금해 주세요.",
-      qrMayaMsg: "Maya 스캔 후 입금해 주세요."
-    },
     en: {
       title: "Restaurant & Mart Order",
       langToggle: "한국어",
       cartTitle: "Shopping Cart",
+      clearBtn: "CLEAR",
       total: "Total",
       lblName: "Name:",
       lblPhone: "Contact Number:",
       lblStore: "Select Store Branch:",
+      lblOrderType: "Order Type:",
       lblPayment: "Mode of Payment:",
       btnMsg: "Order via Facebook Messenger",
       btnCopy: "Copy Order Text",
@@ -144,44 +143,83 @@
       emptyAlert: "Your cart is empty.",
       allCategory: "All",
       qrGcashMsg: "Scan with GCash app to pay.",
-      qrMayaMsg: "Scan with Maya app to pay."
+      qrMayaMsg: "Scan with Maya app to pay.",
+      deliveryFeeText: "Delivery Fee",
+      pickupOption: "Pick-up",
+      deliveryOption: "Delivery (+70 PHP)",
+      store1Text: "1st Branch (Branch A)",
+      store2Text: "2nd Branch (Branch B)"
+    },
+    ko: {
+      title: "식당 & 마트 주문하기",
+      langToggle: "English",
+      cartTitle: "장바구니",
+      clearBtn: "비우기",
+      total: "총 금액",
+      lblName: "성함:",
+      lblPhone: "연락처:",
+      lblStore: "주문하는 가게 선택:",
+      lblOrderType: "주문 방식:",
+      lblPayment: "결제 수단 (Mode of Payment):",
+      btnMsg: "Facebook Messenger로 주문하기",
+      btnCopy: "주문내역 텍스트 복사",
+      cartEmpty: "장바구니가 비어 있습니다.",
+      addBtn: "담기",
+      copiedMsg: "주문 내역이 복사되었습니다. 메신저 창이 열리면 붙여넣기(Ctrl+V) 해주세요!",
+      textCopiedMsg: "주문 내역이 텍스트로 복사되었습니다!",
+      emptyAlert: "장바구니가 비어 있습니다.",
+      allCategory: "전체",
+      qrGcashMsg: "GCash 스캔 후 입금해 주세요.",
+      qrMayaMsg: "Maya 스캔 후 입금해 주세요.",
+      deliveryFeeText: "배달비",
+      pickupOption: "픽업 (Pick-up)",
+      deliveryOption: "배달 (Delivery +70 PHP)",
+      store1Text: "1호점 (지점 A)",
+      store2Text: "2호점 (지점 B)"
     }
   };
 
   // ==========================================
-  // [설정 영역 2] 4번 항목: 매장별 Facebook Messenger 링크 설정
+  // [설정 2] 매장별 Facebook Messenger 링크 설정
   // ==========================================
   const storeLinks = {
-    "store1": "https://m.me/YOUR_PAGE_ID_1", // 1호점 메신저 링크 또는 페이지ID
-    "store2": "https://m.me/YOUR_PAGE_ID_2"  // 2호점 메신저 링크 또는 페이지ID
+    "store1": "https://m.me/YOUR_PAGE_ID_STORE1", // 1호점 메신저 링크
+    "store2": "https://m.me/YOUR_PAGE_ID_STORE2"  // 2호점 메신저 링크
   };
 
   // ==========================================
-  // [설정 영역 3] 5번 항목: 결제수단별 QR 코드 이미지 경로 설정
+  // [설정 3] 1번 항목: 각 지점별 GCash, Maya QR 코드 이미지 경로 설정
   // ==========================================
   const qrImages = {
-    "GCash": "images/gcash-qr.jpg",
-    "Maya": "images/maya-qr.jpg"
+    "store1": {
+      "GCash": "images/store1-gcash.jpg",
+      "Maya": "images/store1-maya.jpg"
+    },
+    "store2": {
+      "GCash": "images/store2-gcash.jpg",
+      "Maya": "images/store2-maya.jpg"
+    }
   };
 
   // ==========================================
-  // [설정 영역 4] 2, 3번 항목: 카테고리, 메뉴, 이미지 데이터
+  // [설정 4] 카테고리 및 메뉴 데이터
   // ==========================================
   const categories = ["All", "Food", "Mart"];
 
   const products = [
-    { id: 1, name_ko: "삼겹살 세트", name_en: "Samgyeopsal Set", price: 350, category: "Food", img: "images/samgyupsal.webp" },
-    { id: 2, name_ko: "김치찌개", name_en: "Kimchi Stew", price: 200, category: "Food", img: "images/kimchi-stew.jpg" },
-    { id: 3, name_ko: "신라면 5팩", name_en: "Shin Ramyun (5pack)", price: 250, category: "Mart", img: "images/shin-ramyun.jpg" },
-    { id: 4, name_ko: "생수 2L", name_en: "Mineral Water 2L", price: 50, category: "Mart", img: "images/water.jpg" }
+    { id: 1, name_en: "Samgyeopsal Set", name_ko: "삼겹살 세트", price: 350, category: "Food", img: "images/samgyeopsal.jpg" },
+    { id: 2, name_en: "Kimchi Stew", name_ko: "김치찌개", price: 200, category: "Food", img: "images/kimchi-stew.jpg" },
+    { id: 3, name_en: "Shin Ramyun (5pack)", name_ko: "신라면 5팩", price: 250, category: "Mart", img: "images/shin-ramyun.jpg" },
+    { id: 4, name_en: "Mineral Water 2L", name_ko: "생수 2L", price: 50, category: "Mart", img: "images/water.jpg" }
   ];
 
   let cart = [];
   let currentCategory = "All";
+  const DELIVERY_FEE = 70; // 배달비 70 페소
 
   // --- 언어 변경 처리 ---
   function toggleLanguage() {
-    currentLang = currentLang === 'ko' ? 'en' : 'ko';
+    currentLang = currentLang === 'en' ? 'ko' : 'en';
     updateUITexts();
     renderCategories();
     renderMenu();
@@ -194,13 +232,24 @@
     document.getElementById('txt-title').innerText = t.title;
     document.getElementById('txt-lang-toggle').innerText = t.langToggle;
     document.getElementById('txt-cart-title').innerText = t.cartTitle;
+    document.getElementById('btn-clear-txt').innerText = t.clearBtn;
     document.getElementById('txt-total').innerText = t.total;
     document.getElementById('lbl-name').innerText = t.lblName;
     document.getElementById('lbl-phone').innerText = t.lblPhone;
     document.getElementById('lbl-store').innerText = t.lblStore;
+    document.getElementById('lbl-order-type').innerText = t.lblOrderType;
     document.getElementById('lbl-payment').innerText = t.lblPayment;
     document.getElementById('btn-msg').innerText = t.btnMsg;
     document.getElementById('btn-cp').innerText = t.btnCopy;
+
+    // 드롭다운 옵션 텍스트 언어별 변경
+    const orderTypeSelect = document.getElementById('order-type');
+    orderTypeSelect.options[0].text = t.pickupOption;
+    orderTypeSelect.options[1].text = t.deliveryOption;
+
+    const storeSelect = document.getElementById('store-name');
+    storeSelect.options[0].text = t.store1Text;
+    storeSelect.options[1].text = t.store2Text;
   }
 
   // --- 카테고리 및 메뉴 렌더링 ---
@@ -227,7 +276,7 @@
     const t = i18n[currentLang];
 
     list.innerHTML = filtered.map(p => {
-      const name = currentLang === 'ko' ? p.name_ko : p.name_en;
+      const name = currentLang === 'en' ? p.name_en : p.name_ko;
       return `
         <div class="item">
           <img src="${p.img}" alt="${name}" onerror="this.src='https://via.placeholder.com/70?text=No+Image'">
@@ -241,7 +290,7 @@
     }).join('');
   }
 
-  // --- 장바구니 로직 ---
+  // --- 2. 장바구니 로직 및 CLEAR 기능 ---
   function addToCart(productId) {
     const exist = cart.find(item => item.id === productId);
     if (exist) {
@@ -262,9 +311,17 @@
     renderCart();
   }
 
+  // CLEAR 버튼 동작
+  function clearCart() {
+    cart = [];
+    renderCart();
+  }
+
+  // 3. 배달비 반영 장바구니 렌더링
   function renderCart() {
     const container = document.getElementById('cart-items');
     const t = i18n[currentLang];
+    const isDelivery = document.getElementById('order-type').value === 'delivery';
 
     if (cart.length === 0) {
       container.innerHTML = `<p style="color:#777;">${t.cartEmpty}</p>`;
@@ -272,10 +329,10 @@
       return;
     }
 
-    let total = 0;
-    container.innerHTML = cart.map(item => {
-      total += item.price * item.qty;
-      const name = currentLang === 'ko' ? item.name_ko : item.name_en;
+    let subtotal = 0;
+    let html = cart.map(item => {
+      subtotal += item.price * item.qty;
+      const name = currentLang === 'en' ? item.name_en : item.name_ko;
       return `
         <div class="cart-item">
           <div>
@@ -291,52 +348,96 @@
       `;
     }).join('');
 
-    document.getElementById('total-price').innerText = total;
+    // 배달 선택 시 장바구니 리스트에 배달비 추가 표시
+    if (isDelivery) {
+      html += `
+        <div class="cart-item" style="color: #d9534f; font-weight: bold; border-top: 1px dashed #ccc; padding-top: 8px;">
+          <div>+ ${t.deliveryFeeText}</div>
+          <div>₱${DELIVERY_FEE}</div>
+        </div>
+      `;
+    }
+
+    container.innerHTML = html;
+    
+    // 최종 금액 계산 (배달인 경우 +70 페소)
+    const finalTotal = subtotal + (isDelivery ? DELIVERY_FEE : 0);
+    document.getElementById('total-price').innerText = finalTotal;
   }
 
-  // --- 5. 결제수단 변경 시 QR 코드 표시 ---
+  // --- 1. 지점 및 결제수단 선택에 따른 QR 코드 노출 ---
   function updatePaymentQR() {
+    const storeKey = document.getElementById('store-name').value;
     const method = document.getElementById('payment-method').value;
+    
     const qrBox = document.getElementById('qr-box');
     const qrImg = document.getElementById('qr-img');
     const qrDesc = document.getElementById('qr-desc');
     const t = i18n[currentLang];
 
-    if (qrImages[method]) {
-      qrImg.src = qrImages[method];
+    // 선택된 지점과 결제 수단에 맞는 QR 이미지 찾기
+    if (qrImages[storeKey] && qrImages[storeKey][method]) {
+      qrImg.src = qrImages[storeKey][method];
       qrDesc.innerText = method === "GCash" ? t.qrGcashMsg : t.qrMayaMsg;
       qrBox.style.display = "block";
     } else {
-      qrBox.style.display = "none";
+      qrBox.style.display = "none"; // COD 등 QR이 없는 경우 숨김
     }
   }
 
-  // --- 주문 정보 텍스트 빌드 ---
+  // ==========================================
+  // [설정 5] 5번 항목: 언어별(영어/한국어) 개별 주문 텍스트 생성
+  // ==========================================
   function buildOrderText() {
-    const name = document.getElementById('cust-name').value || "미입력 / Not specified";
-    const phone = document.getElementById('cust-phone').value || "미입력 / Not specified";
+    const name = document.getElementById('cust-name').value || (currentLang === 'en' ? "Not specified" : "미입력");
+    const phone = document.getElementById('cust-phone').value || (currentLang === 'en' ? "Not specified" : "미입력");
+    
     const storeSelect = document.getElementById('store-name');
     const storeText = storeSelect.options[storeSelect.selectedIndex].text;
+    
+    const orderTypeSelect = document.getElementById('order-type');
+    const orderTypeText = orderTypeSelect.options[orderTypeSelect.selectedIndex].text;
+    const isDelivery = orderTypeSelect.value === 'delivery';
+
     const payment = document.getElementById('payment-method').value;
     const total = document.getElementById('total-price').innerText;
 
     if (cart.length === 0) return null;
 
-    let itemsText = cart.map(i => {
-      const itemName = currentLang === 'ko' ? i.name_ko : i.name_en;
-      return `- ${itemName} x ${i.qty} (${i.price * i.qty} PHP)`;
-    }).join('\n');
+    if (currentLang === 'en') {
+      // 영어 버젼 전용 복사 텍스트
+      let itemsText = cart.map(i => `- ${i.name_en} x ${i.qty} (${i.price * i.qty} PHP)`).join('\n');
+      if (isDelivery) {
+        itemsText += `\n- Delivery Fee: ${DELIVERY_FEE} PHP`;
+      }
 
-    return `[Order Request / 주문 요청]\n` +
-           `Branch / 매장: ${storeText}\n` +
-           `Name / 성함: ${name}\n` +
-           `Contact / 연락처: ${phone}\n` +
-           `Payment / 결제수단: ${payment}\n\n` +
-           `[Order Items / 주문 내역]\n${itemsText}\n\n` +
-           `Total / 총 금액: ${total} PHP`;
+      return `[Order Request]\n` +
+             `Branch: ${storeText}\n` +
+             `Order Type: ${orderTypeText}\n` +
+             `Name: ${name}\n` +
+             `Contact: ${phone}\n` +
+             `Payment: ${payment}\n\n` +
+             `[Order Items]\n${itemsText}\n\n` +
+             `Total: ${total} PHP`;
+    } else {
+      // 한국어 버젼 전용 복사 텍스트
+      let itemsText = cart.map(i => `- ${i.name_ko} x ${i.qty} (${i.price * i.qty} PHP)`).join('\n');
+      if (isDelivery) {
+        itemsText += `\n- 배달비: ${DELIVERY_FEE} PHP`;
+      }
+
+      return `[주문 요청]\n` +
+             `매장: ${storeText}\n` +
+             `주문 방식: ${orderTypeText}\n` +
+             `성함: ${name}\n` +
+             `연락처: ${phone}\n` +
+             `결제수단: ${payment}\n\n` +
+             `[주문 내역]\n${itemsText}\n\n` +
+             `총 금액: ${total} PHP`;
+    }
   }
 
-  // --- 4. Facebook Messenger 발송 ---
+  // --- Facebook Messenger 발송 ---
   function sendToMessenger() {
     const text = buildOrderText();
     const t = i18n[currentLang];
